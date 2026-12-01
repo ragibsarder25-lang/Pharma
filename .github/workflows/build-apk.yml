@@ -52,16 +52,15 @@ jobs:
         run: flutter analyze
         continue-on-error: true
 
-      - name: Build release APKs (one per CPU type = much smaller)
+      # --no-shrink: R8 minification breaks the ML Kit barcode scanner in release
+      # builds ("null object reference" camera error), so it is switched off.
+      - name: Build release APK (arm64 only = smaller)
         run: |
-          flutter build apk --release --split-per-abi
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk PharmaPOS-arm64.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk PharmaPOS-armv7.apk
+          flutter build apk --release --no-shrink --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk PharmaPOS.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: PharmaPOS-apk
-          path: |
-            PharmaPOS-arm64.apk
-            PharmaPOS-armv7.apk
+          path: PharmaPOS.apk
           if-no-files-found: error
