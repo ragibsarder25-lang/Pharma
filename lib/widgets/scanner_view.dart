@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../ui.dart';
+import '../ui.dart'; 
 
 /// Live camera barcode scanner. Calls [onCode] once per detection and ignores the
 /// same code for ~2 seconds so one scan never fires twice.
