@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # The repo only holds lib/ + pubspec. The android/ folder is generated here
+      # (skipped automatically if you already committed one).
+      - name: Generate Android project
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.pharmapos --project-name pharma_pos .
+          fi
+          rm -rf test
+
+      - name: Camera permission + app name
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          if 'android.permission.CAMERA' not in s:
+              s = re.sub(r'(<manifest[^>]*>)',
+                         r'\1\n    <uses-permission android:name="android.permission.CAMERA"/>',
+                         s, count=1)
+          s = re.sub(r'android:label="[^"]*"', 'android:label="PharmaPOS"', s, count=1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+
+      - run: flutter pub get
+
+      - name: Analyze (does not block the build)
+        run: flutter analyze
+        continue-on-error: true
+
+      - name: Build release APK
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk PharmaPOS.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PharmaPOS-apk
+          path: PharmaPOS.apk
+          if-no-files-found: error
