@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../ui.dart';
-import '../widgets/scanner_view.dart';
+import '../widgets/smart_scanner.dart';
 import 'product_form.dart';
 
 class SellScreen extends StatefulWidget {
@@ -16,7 +16,6 @@ class SellScreen extends StatefulWidget {
 
 class _SellScreenState extends State<SellScreen> {
   final _q = TextEditingController();
-  bool _scan = false;
 
   @override
   void dispose() {
@@ -51,6 +50,7 @@ class _SellScreenState extends State<SellScreen> {
     final err = s.addToCart(p);
     toast(context, err ?? 'Added ${p.name}', error: err != null);
     setState(_q.clear);
+    FocusScope.of(context).unfocus();
   }
 
   Future<void> _checkout() async {
@@ -73,7 +73,10 @@ class _SellScreenState extends State<SellScreen> {
         onTap: () {
           final err = s.addToCart(p);
           toast(context, err ?? 'Added ${p.name}', error: err != null);
-          if (err == null) setState(_q.clear);
+          if (err == null) {
+            setState(_q.clear);
+            FocusScope.of(context).unfocus();
+          }
         },
         child: Row(children: [
           Expanded(
@@ -200,59 +203,64 @@ class _SellScreenState extends State<SellScreen> {
     final s = context.watch<AppState>();
     final typing = _q.text.trim().isNotEmpty;
     final results = s.search(_q.text);
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+
+    final Widget body;
+    if (typing) {
+      body = results.isEmpty
+          ? const Empty('No product found.', icon: Icons.search_off)
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              itemCount: results.length,
+              itemBuilder: (_, i) => _resultTile(results[i], s),
+            );
+    } else if (s.cart.isEmpty) {
+      if (s.products.isEmpty) {
+        body = const Empty('Add products in the Stock tab first.', icon: Icons.shopping_cart_outlined);
+      } else {
+        final all = [...s.products]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        body = ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          itemCount: all.length + 1,
+          itemBuilder: (_, i) => i == 0
+              ? const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Scan a box, or tap a medicine to add it to the bill.', style: TextStyle(color: kMuted, fontSize: 12)),
+                )
+              : _resultTile(all[i - 1], s),
+        );
+      }
+    } else {
+      body = ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        children: [for (final l in s.cart) _cartTile(l, s)],
+      );
+    }
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _q,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: _submit,
-                textInputAction: TextInputAction.search,
-                decoration: dec(
-                  'Search name, generic or barcode',
-                  icon: Icons.search,
-                  suffix: typing ? IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_q.clear)) : null,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              tooltip: _scan ? 'Close camera' : 'Scan barcode',
-              onPressed: () => setState(() => _scan = !_scan),
-              icon: Icon(_scan ? Icons.videocam_off_outlined : Icons.qr_code_scanner),
-            ),
-          ]),
-        ),
-        if (_scan)
+        // the camera sleeps until the phone is moved; hidden while the keyboard is open
+        if (!keyboardOpen)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: ScannerView(height: 180, onCode: _onCode),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: SmartScanner(height: 170, onCode: _onCode),
           ),
-        Expanded(
-          child: typing
-              ? (results.isEmpty
-                  ? const Empty('No product found.', icon: Icons.search_off)
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      children: [for (final p in results) _resultTile(p, s)],
-                    ))
-              : (s.cart.isEmpty
-                  ? Empty(
-                      s.products.isEmpty
-                          ? 'Add products in the Stock tab first.'
-                          : 'Cart is empty.\nScan a barcode or search a medicine to begin.',
-                      icon: Icons.shopping_cart_outlined,
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      children: [for (final l in s.cart) _cartTile(l, s)],
-                    )),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, keyboardOpen ? 4 : 0, 16, 8),
+          child: TextField(
+            controller: _q,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: _submit,
+            textInputAction: TextInputAction.search,
+            decoration: dec(
+              'Search name, generic or barcode',
+              icon: Icons.search,
+              suffix: typing ? IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_q.clear)) : null,
+            ),
+          ),
         ),
-        _bar(s),
+        Expanded(child: body),
+        if (!keyboardOpen) _bar(s),
       ],
     );
   }
