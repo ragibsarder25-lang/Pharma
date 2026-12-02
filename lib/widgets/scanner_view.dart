@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../ui.dart'; 
+import '../ui.dart';
 
 /// Live camera barcode scanner. Calls [onCode] once per detection and ignores the
 /// same code for ~2 seconds so one scan never fires twice.
@@ -21,19 +21,6 @@ class _ScannerViewState extends State<ScannerView> with WidgetsBindingObserver {
   final MobileScannerController _c = MobileScannerController(
     autoStart: false,
     detectionSpeed: DetectionSpeed.noDuplicates,
-    formats: const [
-      BarcodeFormat.ean13,
-      BarcodeFormat.ean8,
-      BarcodeFormat.upcA,
-      BarcodeFormat.upcE,
-      BarcodeFormat.code128,
-      BarcodeFormat.code39,
-      BarcodeFormat.code93,
-      BarcodeFormat.itf,
-      BarcodeFormat.codabar,
-      BarcodeFormat.qrCode,
-      BarcodeFormat.dataMatrix,
-    ],
   );
   String? _last;
   DateTime _lastAt = DateTime.fromMillisecondsSinceEpoch(0);
