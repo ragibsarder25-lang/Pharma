@@ -7,11 +7,14 @@ import '../ui.dart';
 /// Live camera barcode scanner. Calls [onCode] once per detection and ignores the
 /// same code for ~2 seconds so one scan never fires twice.
 class ScannerView extends StatefulWidget {
-  const ScannerView({super.key, required this.onCode, this.height = 220, this.paused = false});
+  const ScannerView({super.key, required this.onCode, this.height = 220, this.paused = false, this.onReady});
 
   final void Function(String code) onCode;
   final double height;
   final bool paused;
+
+  /// Called once, when the camera is actually running.
+  final VoidCallback? onReady;
 
   @override
   State<ScannerView> createState() => _ScannerViewState();
@@ -26,12 +29,20 @@ class _ScannerViewState extends State<ScannerView> with WidgetsBindingObserver {
   DateTime _lastAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _torch = false;
   bool _disposed = false;
+  bool _readyFired = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _c.addListener(_checkReady);
     _start();
+  }
+
+  void _checkReady() {
+    if (_readyFired || !_c.value.isRunning) return;
+    _readyFired = true;
+    widget.onReady?.call();
   }
 
   Future<void> _start() async {
@@ -85,6 +96,7 @@ class _ScannerViewState extends State<ScannerView> with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
+    _c.removeListener(_checkReady);
     _c.dispose();
     super.dispose();
   }
